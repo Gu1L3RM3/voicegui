@@ -69,7 +69,10 @@ Stop-Process -Id $app.Id -Force
 $deadline = (Get-Date).AddSeconds(15)
 while (@(Engine-Processes).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 $left = @(Engine-Processes)
-Assert ($left.Count -eq 0) "engine processes left after the app was killed: $($left.ProcessId -join ', ')"
+if ($left.Count -gt 0) {
+    $left | ForEach-Object { Write-Host "  still running $($_.ProcessId): $($_.CommandLine)" }
+    throw 'FAILED: engine processes left after the app was killed'
+}
 Write-Host '  no engine process left'
 
 Step 'Uninstall'
