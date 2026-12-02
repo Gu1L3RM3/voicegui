@@ -55,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg \
             libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
@@ -83,12 +83,11 @@ jobs:
           npm ci
           npm run typecheck -w ui
           npm test -w ui
+          # tauri::generate_context! (desktop tests) needs the built interface.
+          npm run build -w ui
       - name: Desktop
         working-directory: src-tauri
-        run: |
-          # tauri::generate_context! needs the built interface.
-          npm run build -w ui
-          cargo test --locked
+        run: cargo test --locked
       - name: Install scripts
         run: scripts/test.sh
 
@@ -118,7 +117,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "engine/uv.lock"
