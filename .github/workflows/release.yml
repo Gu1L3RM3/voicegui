@@ -167,10 +167,59 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # The packages installed for real, as a user would (no GPU or microphone on the runners): installer, CUDA
+  # torch, models, installed engine with real adapters, app + engine lifetime (Windows) and uninstall.
+  install-test:
+    name: Install test (${{ matrix.platform }})
+    needs: [version, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-22.04
+          - platform: windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: voicegui-${{ matrix.platform }}
+          path: dist
+      - uses: astral-sh/setup-uv@v7
+      - name: Extract
+        run: |
+          mkdir package
+          if [[ "${{ matrix.platform }}" == windows ]]; then 7z x -opackage dist/*.zip >/dev/null; else tar -C package -xzf dist/*.tar.gz; fi
+          package=$(ls -d "$PWD"/package/VoiceGui-*)
+          [[ "${{ matrix.platform }}" != windows ]] || package=$(cygpath -w "$package")
+          echo "PACKAGE=$package" >>"$GITHUB_ENV"
+      - name: Free disk space (CUDA torch takes several GB)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Runtime libraries (what the release notes ask users to install)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 ffmpeg
+      - name: Install, run and uninstall
+        if: matrix.platform == 'linux'
+        run: scripts/ci/test-linux-install.sh "$PACKAGE"
+      - name: Install, run and uninstall
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: scripts/ci/test-windows-install.ps1 -Package $env:PACKAGE
+
   release:
     name: GitHub release
     if: github.ref_type == 'tag'
-    needs: [version, build]
+    needs: [version, install-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
