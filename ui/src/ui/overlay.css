@@ -1,0 +1,18 @@
+.backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: var(--space-4); background: var(--veil); backdrop-filter: blur(8px); }
+.dialog { width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: var(--space-5); padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--panel-raised); box-shadow: var(--shadow); }
+.dialog-wide { width: min(720px, 100%); }
+.dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); }
+.menu { position: relative; }
+.menu-list { position: absolute; z-index: 20; right: 0; width: max-content; min-width: 220px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel-raised); box-shadow: var(--shadow); }
+.menu-down { top: calc(100% + 6px); }
+.menu-up { bottom: calc(100% + 6px); }
+.menu-item { width: 100%; display: grid; grid-template-columns: 20px 1fr; gap: var(--space-2); padding: var(--space-3); border: 0; background: transparent; text-align: left; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--line); }
+.menu-item-danger { color: var(--alert); }
+.menu-hint, .menu-note { grid-column: 1 / -1; color: var(--mist); font-size: var(--text-xs); }
+.menu-note { padding: var(--space-3); border-bottom: 1px solid var(--line); }
+.notice { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-s); }
+.notice-error { border: 1px solid var(--alert); background: var(--alert-wash); }
+.notice-actions { grid-column: 2; display: flex; gap: var(--space-2); }
+.toast-region { position: fixed; z-index: 60; right: var(--space-5); bottom: var(--space-5); }
+.toast { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--clone); color: var(--cabin); box-shadow: var(--shadow); }

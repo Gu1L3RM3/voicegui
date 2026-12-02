@@ -1,0 +1,13 @@
+.composer { flex: 1; min-height: 300px; display: flex; flex-direction: column; }
+.composer-text { flex: 1; min-height: 220px; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; font: 500 clamp(var(--text-xl), 3.1vw, var(--text-3xl))/1.3 var(--font-display); resize: none; }
+.composer-text::placeholder { color: var(--void); }
+.composer-count { min-height: 24px; display: flex; justify-content: space-between; gap: var(--space-3); color: var(--mist); font-size: var(--text-xs); }
+.composer-count span:last-child { margin-left: auto; }
+.composer-over { color: var(--alert); }
+.composer-controls { display: grid; grid-template-columns: minmax(160px, auto) minmax(220px, 1fr) auto; gap: var(--space-5); align-items: end; padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.speed { display: grid; grid-template-columns: auto minmax(100px, 1fr) 48px; gap: var(--space-2); align-items: center; color: var(--mist); font-size: var(--text-sm); }
+.speed-value { padding: var(--space-1); border: 0; background: transparent; color: var(--paper); cursor: pointer; }
+.composer-action { display: grid; justify-items: end; gap: var(--space-1); }
+.composer-progress { min-height: 18px; color: var(--mist); font-size: var(--text-xs); }
+@media (max-width: 920px) { .composer-controls { grid-template-columns: 1fr 1fr; } .composer-action { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .composer { min-height: 360px; } .composer-controls { grid-template-columns: 1fr; } .composer-action { grid-column: auto; } .composer-action .button { width: 100%; } }

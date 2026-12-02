@@ -1,0 +1,22 @@
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+*.log
+dist/
+build/
+target/
+src-tauri/gen/
+.worktrees/
+.project-status
+.claude/settings.local.json
+.playwright-mcp/
+test-results/
+playwright-report/
+
+# local tooling and notes
+STATUS.md
+.mcp.json
+.claude/

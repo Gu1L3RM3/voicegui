@@ -1,0 +1,22 @@
+.new-voice-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); list-style: none; padding: 0; }
+.new-voice-steps li { display: flex; align-items: center; gap: var(--space-2); color: var(--mist); font-size: var(--text-sm); }
+.new-voice-steps li span { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; }
+.new-voice-steps li[aria-current="step"] { color: var(--paper); }
+.new-voice-steps li[aria-current="step"] span { border-color: var(--original); background: var(--original); color: var(--cabin); }
+.new-voice-step { display: grid; gap: var(--space-4); }
+.new-voice-file { justify-self: start; cursor: pointer; }
+.new-voice-file input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.new-voice-divider { display: flex; align-items: center; gap: var(--space-3); color: var(--mist); font-size: var(--text-sm); }
+.new-voice-divider::before, .new-voice-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.new-voice-step blockquote { margin: 0; padding: var(--space-4); border-left: 3px solid var(--original); background: var(--original-wash); color: var(--paper); line-height: 1.6; }
+.recording { display: grid; grid-template-columns: auto auto 1fr; gap: var(--space-2); align-items: center; color: var(--alert); }
+.recording strong { grid-column: 1 / -1; }
+.recording-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--alert); animation: pulse 1s infinite; }
+.recording meter { width: 100%; accent-color: var(--alert); }
+.new-voice-source { display: flex; justify-content: space-between; gap: var(--space-3); }
+.new-voice-step > .wave { width: 100%; height: 100px; }
+.new-voice-step audio { width: 100%; }
+.new-voice-trim { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.new-voice-trim label { display: grid; gap: var(--space-2); }
+.new-voice-consent { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-4); border: 1px solid var(--outline); border-radius: var(--radius-s); }
+@media (max-width: 560px) { .new-voice-steps li { font-size: 0; } .new-voice-steps li span { font-size: var(--text-sm); } .new-voice-trim { grid-template-columns: 1fr; } }

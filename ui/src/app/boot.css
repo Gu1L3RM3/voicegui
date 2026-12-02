@@ -1,0 +1,55 @@
+.boot {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.boot-mark {
+  width: 168px;
+  height: 96px;
+}
+
+.boot-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 650;
+}
+
+.boot-failure {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 56ch;
+}
+
+.boot-failure h1 {
+  font-size: var(--text-2xl);
+}
+
+.boot-log {
+  width: min(720px, 100%);
+  text-align: left;
+}
+
+.boot-log figcaption {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--mist);
+}
+
+.boot-log pre {
+  max-height: 34vh;
+  overflow: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-s);
+  background: var(--well);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

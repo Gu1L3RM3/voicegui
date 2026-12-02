@@ -1,0 +1,12 @@
+.dock { grid-column: 2; display: grid; gap: var(--space-3); padding: var(--space-4) clamp(var(--space-5), 4vw, var(--space-7)) var(--space-5); border-top: 1px solid var(--line); background: var(--well); }
+.dock audio { display: none; }
+.dock-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.dock-caption { min-width: 0; display: grid; gap: var(--space-1); }.dock-caption q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-actions { display: flex; align-items: center; gap: var(--space-1); }
+.dock-wave { display: grid; grid-template-columns: 44px minmax(0, 1fr) 78px; gap: var(--space-3); align-items: stretch; }
+.dock-buttons, .dock-times { display: grid; grid-template-rows: 1fr 1fr; gap: 1px; }
+.dock-play { min-height: 0; padding: 0; border-radius: var(--radius-pill); align-self: center; aspect-ratio: 1; }
+.dock-time { display: flex; flex-direction: column; justify-content: center; font-size: var(--text-xs); }.dock-time span:last-child { color: var(--mist); }
+.dock-time-original { color: var(--original); }.dock-time-clone { color: var(--clone); }
+.dock-progress { color: var(--clone); }
+@media (max-width: 640px) { .dock { order: 0; position: sticky; z-index: 10; bottom: 0; padding: var(--space-3); } .dock-top { align-items: flex-start; } .dock-actions .icon-button { display: none; } .dock-wave { grid-template-columns: 38px minmax(0,1fr); } .dock-times { display: none; } .wave-dual { height: 96px; } }

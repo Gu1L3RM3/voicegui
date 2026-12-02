@@ -1,0 +1,6 @@
+.diagnostics-demo { padding: var(--space-3); border-left: 3px solid var(--original); background: var(--original-wash); }
+.diagnostics-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.diagnostics-item { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--clone); }
+.diagnostics-item > div { display: grid; gap: var(--space-1); color: var(--paper); }
+.diagnostics-failed { border-color: var(--alert); color: var(--alert); }
+.diagnostics-fix { margin-top: var(--space-2); color: var(--mist); }.diagnostics-fix code { user-select: text; }
