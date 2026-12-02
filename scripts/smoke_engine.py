@@ -7,7 +7,7 @@ Demo mode needs no GPU, model or microphone; the release pipeline runs it on eve
 included, where the engine test suite (which fakes Linux tools) does not run.
 
 `--real` checks an installed engine: the diagnostics must report the worker environment, the voice model and
-the transcription model as ready, and listing microphones must not crash (a machine without any is fine).
+the transcription model as ready, and listing microphones must not crash (a machine without any, or without an audio system, is fine).
 The GPU, ffmpeg and microphone checks are printed but not required (CI runners have none of them).
 """
 
@@ -47,7 +47,9 @@ def check_real(ready: dict) -> list[str]:
             problems.append(f"check {check['id']} failed: {check['detail']}")
     status, devices = get(ready, "/api/recording/devices")
     print(f"  microphones ({status}): {devices}")
-    if status >= 500:
+    # A machine without an audio system gets a clear domain error (503 recorder_unavailable), not a crash.
+    expected = status == 200 or (isinstance(devices, dict) and devices.get("code") == "recorder_unavailable")
+    if not expected:
         problems.append(f"listing microphones crashed: {status} {devices}")
     return problems
 

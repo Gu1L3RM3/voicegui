@@ -36,10 +36,15 @@ function Invoke-Checked {
 }
 
 function Update-Path {
-    # winget changes PATH in the registry; this session must see it too.
-    $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
-    $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $env:Path = "$machine;$user"
+    # winget changes PATH in the registry; this session must see the new entries too. They are appended:
+    # entries that only exist in this session (a portable uv, for instance) must not be lost.
+    $current = @($env:Path -split ';' | Where-Object { $_ })
+    $registry = @(
+        [Environment]::GetEnvironmentVariable('Path', 'Machine'),
+        [Environment]::GetEnvironmentVariable('Path', 'User')
+    ) -join ';'
+    $added = @($registry -split ';' | Where-Object { $_ -and $current -notcontains $_ })
+    $env:Path = (@($current) + $added) -join ';'
 }
 
 function Install-Tool {
