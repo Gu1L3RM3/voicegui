@@ -57,18 +57,18 @@ Run 'engine smoke test' { & $enginePython (Join-Path $repo 'scripts\smoke_engine
 Step 'App starts the engine; killing the app ends it (Job Object)'
 $app = Start-Process -FilePath $exe -PassThru
 $deadline = (Get-Date).AddSeconds(90)
-while ((Engine-Processes).Count -eq 0 -and (Get-Date) -lt $deadline -and -not $app.HasExited) { Start-Sleep -Seconds 1 }
+while (@(Engine-Processes).Count -eq 0 -and (Get-Date) -lt $deadline -and -not $app.HasExited) { Start-Sleep -Seconds 1 }
 Assert (-not $app.HasExited) "the app is still running (exit code: $(if ($app.HasExited) { $app.ExitCode }))"
-$running = Engine-Processes
+$running = @(Engine-Processes)
 Assert ($running.Count -gt 0) 'the app started the engine'
 $running | ForEach-Object { Write-Host "  engine process $($_.ProcessId): $($_.ExecutablePath)" }
 Start-Sleep -Seconds 5  # let the engine finish starting (it may spawn nothing else, but must stay up)
-Assert ((Engine-Processes).Count -gt 0) 'the engine stays up'
+Assert (@(Engine-Processes).Count -gt 0) 'the engine stays up'
 # A crash, not a polite exit: the job handle closes with the process and the system ends the engine.
 Stop-Process -Id $app.Id -Force
 $deadline = (Get-Date).AddSeconds(15)
-while ((Engine-Processes).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-$left = Engine-Processes
+while (@(Engine-Processes).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+$left = @(Engine-Processes)
 Assert ($left.Count -eq 0) "engine processes left after the app was killed: $($left.ProcessId -join ', ')"
 Write-Host '  no engine process left'
 
