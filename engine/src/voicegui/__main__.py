@@ -15,7 +15,7 @@ from .api.app import create_app
 from .composition import build_container
 from .settings import Settings
 
-_VERSION = "0.1.0"
+_VERSION = "0.1.1"
 
 
 def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
