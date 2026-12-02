@@ -14,6 +14,8 @@ from ...domain.errors import DomainError, ErrorCode
 from ...domain.models import EngineState, SynthesisRequest, SynthesisResult
 from .process import WorkerExited, WorkerProcess
 
+# Windows has no SIGKILL: an OOM kill there just shows up as an exit code.
+_SIGKILL = getattr(signal, "SIGKILL", None)
 log = logging.getLogger("voicegui.tts")
 
 PROTOCOL_VERSION = 1
@@ -282,7 +284,7 @@ class QwenWorkerEngine:
             return DomainError(ErrorCode.CANCELLED)
         if "out of memory" in tail.lower():
             code = ErrorCode.OUT_OF_MEMORY
-        elif status == -signal.SIGKILL or "MemoryError" in tail:
+        elif status == -_SIGKILL or "MemoryError" in tail:
             code = ErrorCode.LOW_MEMORY  # almost always the kernel OOM killer
         else:
             code = ErrorCode.WORKER_FAILED

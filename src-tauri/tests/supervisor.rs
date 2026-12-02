@@ -1,3 +1,6 @@
+// The fake engine and the signal checks are Unix-only (the release pipeline tests on Linux).
+#![cfg(unix)]
+
 //! Engine lifecycle against a fake process (`fake_engine.py`).
 
 use std::path::{Path, PathBuf};
@@ -191,7 +194,7 @@ fn missing_interpreter_explains_how_to_fix() {
         "{}",
         error.message
     );
-    assert!(error.message.contains("make install"), "{}", error.message);
+    assert!(error.message.contains("Reinstall VoiceGui"), "{}", error.message);
 }
 
 #[test]

@@ -4,7 +4,7 @@
 
 # VoiceGui
 
-**A local voice cloning studio for Linux.**
+**A local voice cloning studio for Linux and Windows.**
 Record or upload a few seconds of someone speaking, type any text, and hear it in that voice.
 Everything runs on your own computer: no account, no cloud, no upload.
 
@@ -57,14 +57,14 @@ flowchart LR
     Shell["Desktop shell<br/>Tauri (Rust)"] -- "starts and supervises" --> Engine
     Shell -. "hosts" .-> UI
     Engine["Engine<br/>Python + FastAPI"] -- "JSON lines<br/>stdin/stdout" --> Worker["TTS worker<br/>Qwen3-TTS 0.6B + PyTorch"]
-    Engine --> Tools["ffmpeg · PipeWire<br/>faster-whisper"]
+    Engine --> Tools["ffmpeg · PipeWire / PortAudio<br/>faster-whisper"]
 ```
 
 | Part | Folder | Role |
 |---|---|---|
 | Desktop shell | `src-tauri/` | Native window; starts the engine, watches it, and makes sure no process is left behind. |
 | Interface | `ui/` | The studio: voices, text, player, history, the "Create a voice" flow and diagnostics. |
-| Engine | `engine/` | Local HTTP API: audio conversion (ffmpeg), recording (PipeWire), transcription (faster-whisper), chunking, assembly, storage. |
+| Engine | `engine/` | Local HTTP API: audio conversion (ffmpeg), recording (PipeWire on Linux, PortAudio on Windows), transcription (faster-whisper), chunking, assembly, storage. |
 | TTS worker | `engine/workers/qwen/` | Runs [Qwen3-TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) in its own Python environment with PyTorch. Loaded on demand and unloaded after 5 idle minutes to free the GPU. |
 
 The worker protocol is documented in [`engine/workers/qwen/PROTOCOL.md`](engine/workers/qwen/PROTOCOL.md) and
@@ -73,7 +73,7 @@ the contracts between the parts (process, HTTP API, data formats, environment va
 
 ## Requirements
 
-- **Linux** with **PipeWire** (`pw-record` and `pactl`) for microphone recording.
+- **Linux** with **PipeWire** (`pw-record` and `pactl`) for microphone recording, or **Windows 10/11**.
 - **An NVIDIA GPU with CUDA.** About 4 GB of VRAM at peak, 6 GB cards work (tested on an RTX 4050 Laptop
   GPU). See the [measurements](engine/workers/qwen/MEASURE.md).
 - **About 3 GB of free RAM** while generating.
@@ -91,6 +91,32 @@ sudo apt install ffmpeg pipewire-bin pulseaudio-utils \
 
 ## Installation
 
+### From a release (Linux and Windows)
+
+Download the package for your system from the [releases page](https://github.com/Gu1L3RM3/voicegui/releases).
+It holds the app and the engine; its installer prepares the Python environments and downloads the models
+(PyTorch with CUDA, the voice model and the transcription model: a few GB) once.
+
+**Linux** (x86_64, Ubuntu 22.04 or newer):
+
+```sh
+sudo apt install libwebkit2gtk-4.1-0 ffmpeg pipewire-bin pulseaudio-utils
+curl -LsSf https://astral.sh/uv/install.sh | sh   # if you do not have uv yet
+tar -xzf VoiceGui-<version>-linux-x86_64.tar.gz
+VoiceGui-<version>-linux-x86_64/install.sh
+```
+
+**Windows** (10/11, x86_64): extract `VoiceGui-<version>-windows-x86_64.zip` and double-click `install.cmd`.
+It installs [uv](https://docs.astral.sh/uv/) and ffmpeg with `winget` when they are missing and adds VoiceGui
+to the Start menu. Remove it from *Settings > Apps*.
+
+| What | Linux | Windows |
+|---|---|---|
+| App | `~/.local/share/voicegui/app` | `%LOCALAPPDATA%\VoiceGui\app` |
+| Voices, speech and logs | `~/.local/share/voicegui/data` | `%LOCALAPPDATA%\VoiceGui\data` |
+
+### From source (Linux)
+
 **1. Get the code**
 
 ```sh
@@ -98,25 +124,17 @@ git clone https://github.com/Gu1L3RM3/voicegui.git
 cd voicegui
 ```
 
-**2. Download the voice model** (about 2.5 GB) into the Hugging Face cache. The installer does not do it for you:
-
-```sh
-cd engine/workers/qwen
-uv sync --frozen
-uv run hf download Qwen/Qwen3-TTS-12Hz-0.6B-Base
-cd ../../..
-```
-
-**3. Build and install**
+**2. Build and install**
 
 ```sh
 make install
 ```
 
-This builds the app, prepares both Python environments and downloads the transcription model
-(faster-whisper `small`, about 500 MB). From then on, VoiceGui works offline.
+This builds the app, prepares both Python environments and downloads the models: the voice model
+(Qwen3-TTS 0.6B, about 2.5 GB, into the Hugging Face cache) and the transcription model (faster-whisper
+`small`, about 500 MB). From then on, VoiceGui works offline.
 
-**4. Open it** from your application menu (**VoiceGui**) or run `~/.local/bin/voicegui`.
+**3. Open it** from your application menu (**VoiceGui**) or run `~/.local/bin/voicegui`.
 The first time, a diagnostics dialog checks the GPU, the models, ffmpeg and the microphone, and tells you how to
 fix anything that is missing.
 

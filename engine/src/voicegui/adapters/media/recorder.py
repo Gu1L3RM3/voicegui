@@ -45,68 +45,65 @@ def _samples(raw: bytes | bytearray) -> np.ndarray:
     return np.frombuffer(bytes(raw[: len(raw) // 2 * 2]), "<i2").astype(np.int32)
 
 
-class _Session:
-    """A pw-record process and the audio it delivered."""
+class _Capture:
+    """Audio that arrives in chunks: limit, meter and warnings. Subclasses provide the source."""
 
-    def __init__(self, command: list[str], output: Path, max_seconds: float, stop_timeout_s: float):
+    def __init__(self, output: Path, max_seconds: float, stop_timeout_s: float):
         self.output = output
         self._limit = _bytes_for(max_seconds)
         self._stop_timeout_s = stop_timeout_s
         self._audio = bytearray()
         self._peak = 0
         self._lock = threading.Lock()
-        self._started = threading.Event()  # audio arrived or the process ended
+        self._started = threading.Event()  # audio arrived or the source ended
         self._ended = False
-        self._process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
-        self._reader = threading.Thread(target=self._read, name="pw-record", daemon=True)
-        self._reader.start()
-        # clock limit, in case the audio stops arriving
-        self._deadline = threading.Timer(max_seconds + stop_timeout_s, self._terminate)
-        self._deadline.daemon = True
-        self._deadline.start()
 
-    def _read(self) -> None:
+    def _feed(self, chunk: bytes) -> bool:
+        """Keeps the chunk (up to the limit); True when this chunk filled the recording."""
+        with self._lock:
+            room = self._limit - len(self._audio)
+            if room <= 0:
+                return False  # already full: the source is being stopped
+            self._audio += chunk[:room]
+            self._peak = max(self._peak, int(np.abs(_samples(chunk[:room])).max(initial=0)))
+            full = len(self._audio) >= self._limit
+        self._started.set()
+        return full
+
+    def _finish(self) -> None:
+        self._ended = True
+        self._started.set()
+
+    def _alive(self) -> bool:
+        raise NotImplementedError
+
+    def save(self) -> Path:
+        """Stops the source and writes what arrived as a WAV file."""
+        self.close()
+        audio = self.audio()
+        if not audio:
+            raise DomainError(ErrorCode.RECORDER_UNAVAILABLE, "error.microphone_silent")
         try:
-            while chunk := self._process.stdout.read1(65536):
-                with self._lock:
-                    room = self._limit - len(self._audio)
-                    if room <= 0:
-                        continue  # just drain the pipe until the process exits
-                    self._audio += chunk[:room]
-                    self._peak = max(self._peak, int(np.abs(_samples(chunk[:room])).max(initial=0)))
-                    full = len(self._audio) >= self._limit
-                self._started.set()
-                if full:
-                    threading.Thread(target=self._terminate, daemon=True).start()
-        finally:
-            self._ended = True
-            self._started.set()
-
-    def _terminate(self) -> None:
-        """SIGINT so pw-record closes cleanly; SIGKILL if it does not obey."""
-        if self._process.poll() is None:
-            self._process.send_signal(signal.SIGINT)
-            try:
-                self._process.wait(self._stop_timeout_s)
-            except subprocess.TimeoutExpired:
-                self._process.kill()
-                self._process.wait()
+            with wave.open(str(self.output), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(_SAMPLE_BYTES)
+                w.setframerate(MASTER_SAMPLE_RATE)
+                w.writeframes(audio)
+        except OSError as error:
+            raise DomainError(ErrorCode.RECORDER_UNAVAILABLE, detail=str(error)) from error
+        return self.output
 
     def close(self) -> None:
-        self._deadline.cancel()
-        self._terminate()
-        self._reader.join(self._stop_timeout_s)
-        if not self._reader.is_alive():
-            self._process.stdout.close()
+        raise NotImplementedError
 
     def wait_start(self) -> bool:
-        """False if the process died without delivering any audio."""
+        """False if the source ended without delivering any audio."""
         self._started.wait(_START_TIMEOUT_S)
         return bool(self._audio) or not self._ended
 
     @property
     def recording(self) -> bool:
-        return not self._ended and len(self._audio) < self._limit and self._process.poll() is None
+        return not self._ended and len(self._audio) < self._limit and self._alive()
 
     def audio(self) -> bytes:
         with self._lock:
@@ -130,6 +127,49 @@ class _Session:
         return RecordingStatus(
             True, elapsed, max_seconds, _dbfs(rms), _dbfs(float(np.abs(meter).max(initial=0))), warning
         )
+
+
+class _Session(_Capture):
+    """A pw-record process and the audio it delivered."""
+
+    def __init__(self, command: list[str], output: Path, max_seconds: float, stop_timeout_s: float):
+        super().__init__(output, max_seconds, stop_timeout_s)
+        self._process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        self._reader = threading.Thread(target=self._read, name="pw-record", daemon=True)
+        self._reader.start()
+        # clock limit, in case the audio stops arriving
+        self._deadline = threading.Timer(max_seconds + stop_timeout_s, self._terminate)
+        self._deadline.daemon = True
+        self._deadline.start()
+
+    def _read(self) -> None:
+        try:
+            while chunk := self._process.stdout.read1(65536):
+                # once full, the pipe is just drained until the process exits
+                if self._feed(chunk):
+                    threading.Thread(target=self._terminate, daemon=True).start()
+        finally:
+            self._finish()
+
+    def _alive(self) -> bool:
+        return self._process.poll() is None
+
+    def _terminate(self) -> None:
+        """SIGINT so pw-record closes cleanly; SIGKILL if it does not obey."""
+        if self._process.poll() is None:
+            self._process.send_signal(signal.SIGINT)
+            try:
+                self._process.wait(self._stop_timeout_s)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
+                self._process.wait()
+
+    def close(self) -> None:
+        self._deadline.cancel()
+        self._terminate()
+        self._reader.join(self._stop_timeout_s)
+        if not self._reader.is_alive():
+            self._process.stdout.close()
 
 
 class PipeWireRecorder:
@@ -211,19 +251,7 @@ class PipeWireRecorder:
             session, self._session = self._session, None
             if session is None:
                 raise DomainError(ErrorCode.NOT_RECORDING)
-            session.close()
-            audio = session.audio()
-            if not audio:
-                raise DomainError(ErrorCode.RECORDER_UNAVAILABLE, "error.microphone_silent")
-            try:
-                with wave.open(str(session.output), "wb") as w:
-                    w.setnchannels(1)
-                    w.setsampwidth(_SAMPLE_BYTES)
-                    w.setframerate(MASTER_SAMPLE_RATE)
-                    w.writeframes(audio)
-            except OSError as error:
-                raise DomainError(ErrorCode.RECORDER_UNAVAILABLE, detail=str(error)) from error
-            return session.output
+            return session.save()
 
     def cancel(self) -> None:
         with self._lock:

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from .adapters.media import FfmpegConverter, PipeWireRecorder, WavPeakAnalyzer
+from .adapters.media import FfmpegConverter, PipeWireRecorder, SoundDeviceRecorder, WavPeakAnalyzer
 from .adapters.storage import (
     FsGenerationRepository,
     FsSourceRepository,
@@ -22,7 +22,7 @@ from .application.synthesis import SpeechSynthesizer, SynthesisJobs
 from .application.system import Diagnose, StorageUsage
 from .application.voices import CreateVoice, ImportVoice, VoiceLibrary, VoicePackages
 from .application.workspace import Workspace
-from .settings import Settings
+from .settings import WINDOWS, Settings
 
 
 @dataclass
@@ -74,12 +74,18 @@ def build_container(settings: Settings) -> Container:
         from .adapters.system.probe import SystemProbe
         from .adapters.tts import QwenWorkerEngine
 
-        recorder = PipeWireRecorder()
+        recorder = SoundDeviceRecorder() if WINDOWS else PipeWireRecorder()
         transcriber = FasterWhisperTranscriber()
         engine = QwenWorkerEngine(
             settings.worker_python, settings.worker_dir, settings.idle_timeout_s
         )
-        probe = SystemProbe(settings.worker_python, recorder, transcriber)
+        probe = SystemProbe(
+            settings.worker_python,
+            recorder,
+            transcriber,
+            recorder_tool=None if WINDOWS else "pw-record",
+            windows=WINDOWS,
+        )
 
     new_id = lambda: uuid4().hex
     clock = lambda: datetime.now(UTC)

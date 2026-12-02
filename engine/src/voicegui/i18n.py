@@ -45,6 +45,10 @@ def set_locale(locale: Locale) -> None:
     _locale.set(locale)
 
 
+def has_message(key: str) -> bool:
+    return key in _CATALOGS[DEFAULT_LOCALE]
+
+
 def tr(key: str, **params: object) -> str:
     catalog = _CATALOGS[_locale.get()]
     template = catalog.get(key) or _CATALOGS[DEFAULT_LOCALE][key]
@@ -76,6 +80,7 @@ _EN: dict[str, str] = {
     "error.not_recording": "No recording is in progress.",
     "error.ffmpeg_missing": "ffmpeg was not found. Install it with: sudo apt install ffmpeg",
     "error.recorder_unavailable": "Could not record. Check the microphone and PipeWire.",
+    "error.recorder_unavailable.windows": "Could not record. Check the microphone and its privacy settings.",
     "error.transcriber_unavailable": "Automatic transcription is not installed. Type the text manually.",
     "error.model_missing": "The voice model was not found. Run: make setup",
     "error.gpu_unavailable": "The NVIDIA graphics card is not available.",
@@ -108,12 +113,15 @@ _EN: dict[str, str] = {
     "check.worker.ok": "Voice engine environment installed.",
     "check.worker.missing": "Not found: {path}",
     "check.setup.fix": "Run the installation again (make setup).",
+    "check.setup.fix.windows": "Run the VoiceGui installer again (install.cmd).",
     "check.ffmpeg": "ffmpeg",
     "check.ffmpeg.fix": "Install it with: sudo apt install ffmpeg",
+    "check.ffmpeg.fix.windows": "Install it with: winget install Gyan.FFmpeg",
     "check.ffmpeg.ok": "ffmpeg and ffprobe installed.",
     "check.ffmpeg.missing": "Not found: {tools}.",
     "check.microphone": "Microphone",
     "check.microphone.fix": "Connect a microphone and check PipeWire (package pipewire-bin).",
+    "check.microphone.fix.windows": "Connect a microphone and allow microphone access in Windows Settings > Privacy.",
     "check.microphone.no_recorder": "pw-record (PipeWire) was not found.",
     "check.microphone.none": "No microphone found.",
     "check.microphone.ok": "Default microphone: {name}.",
@@ -160,6 +168,7 @@ _PT: dict[str, str] = {
     "error.not_recording": "Não há gravação em andamento.",
     "error.ffmpeg_missing": "O ffmpeg não foi encontrado. Instale com: sudo apt install ffmpeg",
     "error.recorder_unavailable": "Não foi possível gravar. Verifique o microfone e o PipeWire.",
+    "error.recorder_unavailable.windows": "Não foi possível gravar. Verifique o microfone e as permissões de privacidade.",
     "error.transcriber_unavailable": "A transcrição automática não está instalada. Escreva o texto manualmente.",
     "error.model_missing": "O modelo de voz não foi encontrado. Rode: make setup",
     "error.gpu_unavailable": "A placa de vídeo NVIDIA não está disponível.",
@@ -190,12 +199,15 @@ _PT: dict[str, str] = {
     "check.worker.ok": "Ambiente do motor de voz instalado.",
     "check.worker.missing": "Não encontrado: {path}",
     "check.setup.fix": "Rode a instalação de novo (make setup).",
+    "check.setup.fix.windows": "Rode o instalador do VoiceGui de novo (install.cmd).",
     "check.ffmpeg": "ffmpeg",
     "check.ffmpeg.fix": "Instale com: sudo apt install ffmpeg",
+    "check.ffmpeg.fix.windows": "Instale com: winget install Gyan.FFmpeg",
     "check.ffmpeg.ok": "ffmpeg e ffprobe instalados.",
     "check.ffmpeg.missing": "Não encontrado: {tools}.",
     "check.microphone": "Microfone",
     "check.microphone.fix": "Conecte um microfone e confira o PipeWire (pacote pipewire-bin).",
+    "check.microphone.fix.windows": "Conecte um microfone e permita o acesso ao microfone em Configurações > Privacidade do Windows.",
     "check.microphone.no_recorder": "O pw-record (PipeWire) não foi encontrado.",
     "check.microphone.none": "Nenhum microfone encontrado.",
     "check.microphone.ok": "Microfone padrão: {name}.",

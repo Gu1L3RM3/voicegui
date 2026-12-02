@@ -4,7 +4,6 @@
 //! does, which also satisfies `PR_SET_PDEATHSIG` (tied to the thread that created the process).
 
 use std::io;
-use std::os::unix::process::ExitStatusExt;
 use std::process::ExitStatus;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -349,16 +348,28 @@ impl Actor {
 fn spawn_error(spec: &EngineSpec, error: &io::Error) -> String {
     let program = spec.program.display();
     if error.kind() == io::ErrorKind::NotFound {
-        format!("Engine not found at {program}. Reinstall with `make install`.")
+        format!("Engine not found at {program}. Reinstall VoiceGui (run the installer again, or `make install`).")
     } else {
         format!("Could not start the engine ({program}): {error}.")
     }
 }
 
 fn describe_exit(status: Option<ExitStatus>) -> String {
-    match status.map(|status| (status.code(), status.signal())) {
+    match status.map(|status| (status.code(), exit_signal(status))) {
         Some((Some(code), _)) => format!("code {code}"),
         Some((None, Some(signal))) => format!("signal {signal}"),
         _ => "unknown reason".to_owned(),
     }
+}
+
+#[cfg(unix)]
+fn exit_signal(status: ExitStatus) -> Option<i32> {
+    use std::os::unix::process::ExitStatusExt;
+    status.signal()
+}
+
+/// Windows has no signals: every exit has a code.
+#[cfg(not(unix))]
+fn exit_signal(_status: ExitStatus) -> Option<i32> {
+    None
 }

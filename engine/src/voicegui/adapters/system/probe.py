@@ -4,11 +4,12 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from ...domain.models import Check
-from ...i18n import tr
+from ...i18n import has_message, tr
 from ...ports import Recorder, Transcriber
 
 log = logging.getLogger(__name__)
@@ -38,6 +39,8 @@ class SystemProbe:
         nvidia_smi: str = "nvidia-smi",
         which: Callable[[str], str | None] = shutil.which,
         timeout_s: float = 5.0,
+        recorder_tool: str | None = "pw-record",
+        windows: bool = sys.platform == "win32",
     ) -> None:
         self._worker_python = worker_python
         self._recorder = recorder
@@ -46,6 +49,8 @@ class SystemProbe:
         self._nvidia_smi = nvidia_smi
         self._which = which
         self._timeout_s = timeout_s
+        self._recorder_tool = recorder_tool
+        self._windows = windows
 
     def checks(self) -> list[Check]:
         items = (
@@ -64,7 +69,11 @@ class SystemProbe:
         except Exception as error:  # one broken check does not break the whole report
             log.warning("check %s failed: %s", key, error)
             ok, detail = False, tr("check.failed")
-        return Check(key, tr(f"check.{key}"), ok, detail, None if ok else tr(fix_key))
+        return Check(key, tr(f"check.{key}"), ok, detail, None if ok else tr(self._fix(fix_key)))
+
+    def _fix(self, key: str) -> str:
+        """Windows has its own instructions for some fixes (`<key>.windows`)."""
+        return f"{key}.windows" if self._windows and has_message(f"{key}.windows") else key
 
     def _gpu(self) -> tuple[bool, str]:
         query = ["--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"]
@@ -104,7 +113,7 @@ class SystemProbe:
         return True, tr("check.ffmpeg.ok")
 
     def _microphone(self) -> tuple[bool, str]:
-        if not self._which("pw-record"):
+        if self._recorder_tool and not self._which(self._recorder_tool):
             return False, tr("check.microphone.no_recorder")
         devices = self._recorder.devices()
         if not devices:

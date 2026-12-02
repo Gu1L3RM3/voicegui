@@ -2,11 +2,11 @@
 
 It only applies if the file already exists (VoiceGui creates nothing outside its own folders). It is held
 while the model is loaded; the kernel releases it if the process dies. Set VOICEGUI_GPU_LOCK to use another
-file.
+file. On Windows the first byte of the file is locked instead (msvcrt), with the same semantics.
 """
 
-import fcntl
 import os
+import sys
 from pathlib import Path
 
 from .errors import WorkerError
@@ -27,8 +27,8 @@ class GpuLock:
         except FileNotFoundError:
             return
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            _lock(fd)
+        except (BlockingIOError, PermissionError):  # held elsewhere (PermissionError on Windows)
             os.close(fd)
             raise WorkerError("gpu_busy", f"GPU lock busy: {self._path}") from None
         self._fd = fd
@@ -37,3 +37,17 @@ class GpuLock:
         if self._fd is not None:
             os.close(self._fd)
             self._fd = None
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _lock(fd: int) -> None:
+        # Non-blocking; raises OSError if another process holds it. Released when the fd is closed.
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+else:
+    import fcntl
+
+    def _lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

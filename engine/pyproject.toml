@@ -11,6 +11,8 @@ dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
     "faster-whisper>=1.0",
+    # Microphone on Windows (PortAudio is bundled in the wheel); Linux records through PipeWire.
+    "sounddevice>=0.5; sys_platform == 'win32'",
 ]
 
 [dependency-groups]

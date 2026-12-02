@@ -9,9 +9,16 @@ from pathlib import Path
 # From the venv (`<engine>/.venv`), not from `__file__`: once installed, the package lives in site-packages.
 ENGINE_DIR = Path(sys.prefix).parent
 DEFAULT_ORIGINS = ("tauri://localhost", "http://tauri.localhost", "http://localhost:1420")
+WINDOWS = sys.platform == "win32"
+# Where uv puts the interpreter inside a venv.
+VENV_PYTHON = "Scripts/python.exe" if WINDOWS else "bin/python"
 
 
-def default_data_dir(env: Mapping[str, str]) -> Path:
+def default_data_dir(env: Mapping[str, str], windows: bool = WINDOWS) -> Path:
+    """Same default as the desktop app (`data_dir` in `src-tauri/src/engine/location.rs`)."""
+    if windows:
+        base = env.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")
+        return Path(base) / "VoiceGui/data"
     base = env.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")
     return Path(base) / "voicegui/data"
 
@@ -24,7 +31,7 @@ class Settings:
     port: int = 0
     ui_dir: Path | None = None
     worker_dir: Path = ENGINE_DIR / "workers/qwen"
-    worker_python: Path = ENGINE_DIR / "workers/qwen/.venv/bin/python"
+    worker_python: Path = ENGINE_DIR / "workers/qwen/.venv" / VENV_PYTHON
     allowed_origins: tuple[str, ...] = DEFAULT_ORIGINS
     idle_timeout_s: float = 300.0
 
@@ -39,7 +46,7 @@ class Settings:
             "token": env.get("VOICEGUI_TOKEN") or "",
             "fake": env.get("VOICEGUI_FAKE") == "1",
             "worker_dir": worker_dir,
-            "worker_python": Path(env.get("VOICEGUI_WORKER_PYTHON") or worker_dir / ".venv/bin/python"),
+            "worker_python": Path(env.get("VOICEGUI_WORKER_PYTHON") or worker_dir / ".venv" / VENV_PYTHON),
             "allowed_origins": tuple(o for o in origins.split(",") if o) if origins else DEFAULT_ORIGINS,
             "idle_timeout_s": float(env.get("VOICEGUI_IDLE_TIMEOUT_S") or 300),
         }

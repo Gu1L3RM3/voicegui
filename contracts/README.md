@@ -63,10 +63,16 @@ The `peaks` are recomputed.
 - Event `engine-exited` with `{"message","log_tail"}` if the engine dies.
 - Saving a file: the UI uses `save()` from `@tauri-apps/plugin-dialog` and sends the path in `destination`.
 - `dragDropEnabled: false` on the window, so HTML drag and drop works.
-- Installation: code in `~/.local/share/voicegui/app` (contains `engine/`; `ui` is not needed there),
+- Installation (Linux): code in `~/.local/share/voicegui/app` (contains `engine/`; `ui` is not needed there),
   data in `~/.local/share/voicegui/data`, binary `~/.local/bin/voicegui`.
   Tauri runs `<app>/engine/.venv/bin/python -m voicegui` with `HF_HUB_OFFLINE=1`.
   `<app>` = `$VOICEGUI_APP_DIR` or `~/.local/share/voicegui/app` (in development, the repository root).
+- Installation (Windows): code in `%LOCALAPPDATA%\VoiceGui\app`, data in `%LOCALAPPDATA%\VoiceGui\data`,
+  binary `%LOCALAPPDATA%\VoiceGui\voicegui.exe`; the interpreter is `<app>\engine\.venv\Scripts\python.exe`.
+  The engine and its worker run in a Job Object, so they end with the app even if it crashes.
+- Releases (`.github/workflows/release.yml`, on a `v*` tag): `VoiceGui-<version>-linux-x86_64.tar.gz` and
+  `VoiceGui-<version>-windows-x86_64.zip` hold `bin/`, `engine/` (source only) and the installer
+  (`install.sh` / `install.cmd`), which creates the venvs and downloads the models.
 
 ## UI: finding the engine
 1. Inside Tauri (`window.__TAURI_INTERNALS__`): `engine_info`.

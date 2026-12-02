@@ -7,17 +7,28 @@ app_dir="$app_base/app"
 bin_dir="$HOME/.local/bin"
 applications_dir="$HOME/.local/share/applications"
 icons_dir="$HOME/.local/share/icons/hicolor/scalable/apps"
+voice_model="Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 
-for command in npm npx uv tar install mktemp; do
+# A release package ships the binary in bin/; from the repository it is built here.
+prebuilt="$root/bin/voicegui"
+commands=(uv tar install mktemp)
+[[ -x "$prebuilt" ]] || commands+=(npm npx)
+for command in "${commands[@]}"; do
   command -v "$command" >/dev/null || {
     echo "Missing dependency: $command" >&2
+    [[ "$command" != uv ]] || echo "Install uv with: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
     exit 1
   }
 done
 
 cd "$root"
-npm ci
-npx tauri build --no-bundle
+if [[ -x "$prebuilt" ]]; then
+  binary="$prebuilt"
+else
+  npm ci
+  npx tauri build --no-bundle
+  binary="$root/src-tauri/target/release/voicegui"
+fi
 
 mkdir -p "$app_base"
 stage=$(mktemp -d "$app_base/.install.XXXXXX")
@@ -36,9 +47,12 @@ tar \
   uv sync --frozen --no-dev --no-editable
   uv sync --frozen --no-dev --project workers/qwen
   .venv/bin/python -m voicegui.adapters.transcribe.download
+  # Voice model (about 2.5 GB) into the Hugging Face cache; quick when it is already there.
+  [[ -n "${VOICEGUI_SKIP_MODEL_DOWNLOAD:-}" ]] ||
+    uv run --frozen --no-dev --project workers/qwen hf download "$voice_model" >/dev/null
 )
 
-install -Dm755 "$root/src-tauri/target/release/voicegui" "$bin_dir/voicegui"
+install -Dm755 "$binary" "$bin_dir/voicegui"
 install -Dm644 "$root/assets/voicegui.svg" "$icons_dir/voicegui.svg"
 mkdir -p "$applications_dir" "$app_base/data"
 desktop="$applications_dir/voicegui.desktop"
@@ -66,4 +80,8 @@ fi
 rm -rf -- "$old_app"
 
 command -v update-desktop-database >/dev/null && update-desktop-database "$applications_dir" >/dev/null 2>&1 || true
+if command -v ldd >/dev/null && ldd "$bin_dir/voicegui" 2>/dev/null | grep -q 'not found'; then
+  echo "Warning: system libraries are missing. On Debian/Ubuntu install them with:" >&2
+  echo "  sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 ffmpeg pipewire-bin pulseaudio-utils" >&2
+fi
 echo "VoiceGui installed. Open it from the menu or run $bin_dir/voicegui."

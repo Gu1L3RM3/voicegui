@@ -49,6 +49,7 @@ def build(tmp_path, **changes):
         hf_cache=tmp_path / "hub",
         nvidia_smi=tool(tmp_path, "echo 'NVIDIA RTX 3060, 6144, 5000'"),
         which=lambda name: f"/usr/bin/{name}",
+        windows=False,
     )
     return SystemProbe(**{**values, **changes})
 
@@ -100,6 +101,13 @@ def test_dangling_model_link_is_not_a_model(tmp_path):
 
 def test_no_microphone(tmp_path):
     assert not by_id(build(tmp_path, recorder=Recorder(devices=())))["microphone"].ok
+
+
+def test_windows_needs_no_recorder_tool_and_gets_its_own_fixes(tmp_path):
+    checks = by_id(build(tmp_path, which=lambda name: None, recorder_tool=None, windows=True))
+    assert checks["microphone"].ok
+    assert "winget" in checks["ffmpeg"].fix
+    assert "install.cmd" in by_id(build(tmp_path, worker_python=tmp_path / "x", windows=True))["worker"].fix
 
 
 def test_one_tool_of_ffmpeg_missing(tmp_path):

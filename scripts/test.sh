@@ -57,4 +57,19 @@ test ! -e "$test_home/.local/share/voicegui/app"
 test ! -e "$test_home/.local/share/applications/voicegui.desktop"
 test -f "$test_home/.local/share/voicegui/data/voice.txt"
 
+# Release package: prebuilt binary in bin/, nothing is built (npm and npx must not run).
+package="$scratch/package"
+mkdir -p "$package/bin" "$package/scripts" "$package/assets" "$package/engine"
+cp "$root/scripts/install.sh" "$root/scripts/uninstall.sh" "$package/scripts/"
+cp "$root/assets/voicegui.svg" "$package/assets/"
+cp "$root/engine/pyproject.toml" "$package/engine/"
+printf '#!/bin/sh\necho packaged\n' >"$package/bin/voicegui"
+chmod +x "$package/bin/voicegui"
+printf '#!/bin/sh\necho "npm must not run" >&2\nexit 1\n' >"$scratch/bin/npm"
+cp "$scratch/bin/npm" "$scratch/bin/npx"
+package_home="$scratch/package-home"
+HOME="$package_home" PATH="$scratch/bin:$PATH" "$package/scripts/install.sh" >/dev/null
+test "$("$package_home/.local/bin/voicegui")" = packaged
+test -f "$package_home/.local/share/voicegui/app/engine/pyproject.toml"
+
 echo 'scripts: ok'

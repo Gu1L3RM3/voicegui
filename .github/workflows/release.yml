@@ -1,0 +1,220 @@
+# Release pipeline: tests, Linux and Windows packages, GitHub release.
+#
+# Publishing: bump the version in every manifest (scripts/check-version.sh lists them), commit, then
+#   git tag v0.2.0 && git push public v0.2.0
+# A tag with a suffix (v0.2.0-rc.1) becomes a pre-release. Running the workflow by hand ("Run workflow")
+# builds and uploads the packages as workflow artifacts without publishing anything.
+#
+# The packages carry the app and the engine source only; the installer inside them creates the Python
+# environments and downloads the models (a few GB) on the user's machine.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: "24"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        name: Read the version (tag must match the manifests)
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            scripts/check-version.sh "$version"
+          else
+            version="$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)-dev.${GITHUB_SHA::7}"
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+  test:
+    name: Tests (Linux)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Lock files are up to date
+        run: |
+          uv lock --check --project engine
+          uv lock --check --project engine/workers/qwen
+      - name: Engine
+        working-directory: engine
+        run: uv run --frozen pytest
+      - name: Voice worker (without torch, the tests use fakes)
+        working-directory: engine/workers/qwen
+        run: uv run --isolated --no-project --python 3.11 --with pytest,numpy,scipy,soundfile,huggingface_hub -- python -m pytest
+      - name: Interface
+        run: |
+          npm ci
+          npm run typecheck -w ui
+          npm test -w ui
+      - name: Desktop
+        working-directory: src-tauri
+        run: |
+          # tauri::generate_context! needs the built interface.
+          npm run build -w ui
+          cargo test --locked
+      - name: Install scripts
+        run: scripts/test.sh
+
+  build:
+    name: Package (${{ matrix.platform }})
+    needs: [version, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported runner: the binary then runs on any glibc from Ubuntu 22.04 on.
+          - platform: linux
+            os: ubuntu-22.04
+            binary: src-tauri/target/release/voicegui
+          - platform: windows
+            os: windows-latest
+            binary: src-tauri/target/release/voicegui.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: System libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "engine/uv.lock"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.platform }}
+
+      - name: Build the app
+        run: |
+          npm ci
+          npx tauri build --no-bundle -- --locked
+
+      - name: Engine smoke test (demo mode)
+        run: |
+          uv sync --frozen --no-dev --project engine
+          if [[ "${{ matrix.platform }}" == windows ]]; then
+            python=engine/.venv/Scripts/python.exe
+            # PortAudio ships inside the wheel: the Windows recorder must at least load.
+            "$python" -c "import sounddevice; print('PortAudio', sounddevice.get_portaudio_version()[1])"
+          else
+            python=engine/.venv/bin/python
+          fi
+          "$python" scripts/smoke_engine.py "$python"
+
+      - name: Installer scripts parse
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          foreach ($file in 'scripts/install.ps1', 'scripts/uninstall.ps1') {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors | Out-String | Write-Error; exit 1 }
+          }
+
+      - name: Package
+        run: scripts/package.sh ${{ matrix.platform }} "${{ needs.version.outputs.version }}" "${{ matrix.binary }}" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voicegui-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: github.ref_type == 'tag'
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * | tee SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cat >notes.md <<EOF
+          ## Install
+
+          The packages hold the app and the engine. The installer prepares the Python environments and downloads
+          the models (PyTorch with CUDA and the voice model, a few GB) once; after that VoiceGui works offline.
+          You need an NVIDIA GPU with CUDA.
+
+          **Linux** (x86_64, glibc 2.35+, PipeWire):
+
+          \`\`\`sh
+          sudo apt install libwebkit2gtk-4.1-0 ffmpeg pipewire-bin pulseaudio-utils
+          curl -LsSf https://astral.sh/uv/install.sh | sh   # if you do not have uv yet
+          tar -xzf VoiceGui-$VERSION-linux-x86_64.tar.gz
+          VoiceGui-$VERSION-linux-x86_64/install.sh
+          \`\`\`
+
+          **Windows** (10/11, x86_64): extract \`VoiceGui-$VERSION-windows-x86_64.zip\` and double-click
+          \`install.cmd\`. It installs uv and ffmpeg with winget when they are missing. VoiceGui then shows up in
+          the Start menu, and can be removed from *Settings > Apps*.
+
+          Your voices and generated speech are kept when you uninstall.
+          EOF
+          prerelease=()
+          [[ "$GITHUB_REF_NAME" != *-* ]] || prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "VoiceGui $VERSION" \
+            --notes-file notes.md \
+            --generate-notes \
+            "${prerelease[@]}"
